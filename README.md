@@ -171,7 +171,9 @@ Run `npm run build` and `node scripts/verify-model-downloads.mjs` to check the c
 
 ### Frame-time optimizations
 
-Native cat rigs update their controls and bone hierarchy without repeated full-model matrix traversals. Wheel hover first tests wheel surfaces and the tap volume, testing room occlusion only for possible hits. Static title, adoption, cat-dex and game-over HUDs reuse their canvas texture until invalidated; gameplay effects, hover changes, language changes, portrait loads and damage-flash cleanup still redraw. Model detail, texture resolution, lighting, antialiasing and render resolution are unchanged.
+Native cat rigs update their controls and bone hierarchy without repeated full-model matrix traversals. Wheel hover first tests wheel surfaces and the tap volume, testing room occlusion only for possible hits. Static title, adoption, cat-dex and game-over HUDs reuse their canvas texture until invalidated. Gameplay effects, hover changes, language changes, portrait loads and damage-flash cleanup still redraw.
+
+The coat shader follows the skinned bind pose so fur moves with each cat. All cats share a mipmapped strand texture. The eye shader adds radial iris detail and view-dependent reflections. After changing cat appearance, run `node scripts/render-cat-portraits.mjs` to regenerate the nine Cat Dex portraits.
 
 `node scripts/profile-frames.mjs <label>` builds a minified test fixture and writes CPU measurements and a fixed-view capture to `artifacts/frame-performance/<label>/`. `--reuse` measures an existing build for before/after comparisons. The harness uses installed Chrome with D3D11 on Windows, five loaded native cats, and the loaded lounge; it measures 240 synchronous world/HUD updates independently of GPU frame scheduling. On the development RTX 2060 SUPER system, median world-update CPU time was approximately 0.4 ms before and 0.2 ms after (95th percentile 0.7 ms and 0.4 ms). This is not a phone FPS measurement. Static title HUD uploads fell from 60 to 0 over 120 unchanged frames. Captures retained the same 359 draw calls and 1,943,300 triangles; two of 740,610 pixels differed by at most one 8-bit channel value.
 
@@ -189,6 +191,6 @@ Costume capes and scarves are authored in Blender with woven normal/roughness ma
 
 ### Validation limitations
 
-The scene uses shared/cached geometry, no dynamic shadows, and a capped pixel ratio. Browser tests log current five-cat draw calls, triangles, and frame rates. Local software rendering falls below the 30 FPS minimum target; these are not phone benchmarks, and the 60 FPS goal remains unverified on physical hardware.
+The lounge uses one dynamic shadow map for projected window light and its evening replacement. One instanced draw adds soft ground contact under paws, bowls and movable furniture. The room also uses [baked ambient occlusion and oak textures](assets/lounge/README.md#runtime-surface-detail). The pixel ratio stays capped at 1.5. Browser tests log five-cat draw calls, triangles and frame rates. Software rendering can fall below the 30 FPS target. Verify sustained play and the 60 FPS goal on physical phones.
 
 Playwright 1.64's Windows WebKit has a [confirmed upstream issue](https://github.com/microsoft/playwright/issues/42885) that paints WebGL canvases blank after their drawing buffer resizes. Static WebKit layout screenshots reload at the requested size to avoid that tooling issue. The resize/input/context-recovery tests run without that workaround, but successful input assertions do not establish correct post-rotation visual output in that affected browser build. Chromium resize screenshots are inspected normally. Actual mobile Safari rotation remains a required device check.

@@ -1,5 +1,17 @@
 # Video-reference lounge
 
+## Runtime surface detail
+
+The game loads the 1K color and OpenGL normal maps from [Oak Veneer 01 by Jenelle van Heerden, Poly Haven](https://polyhaven.com/a/oak_veneer_01) under [CC0](https://polyhaven.com/license). The local copies are `public/textures/lounge/oak-diffuse.jpg` and `oak-normal.jpg`. The original boards remain usable if either image fails. Fabric, wood furniture, plaster and glass reflections use generated textures.
+
+After re-exporting `public/models/lounge.glb`, regenerate `public/models/lounge-ao.bin.gz` from the repository root. The bake uses the exported vertex order. Movable pieces shade themselves separately so their shading follows edits. The game hides the old contact meshes and draws floor shadows at the current placement.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P scripts/bake-lounge-ao.py
+```
+
+## Reference layout
+
 The editable [lounge.blend](lounge.blend) reconstructs the major furnishings and their relative layout from the supplied `n.mp4` walkthrough. [layout.json](layout.json) records game-space dimensions, landing heights and collision footprints. Dimensions are estimated from the video, not measured.
 
 The main lounge retains oak boards, walnut cubbies with a black grid partition, the cat mural and overhead greenery, the olive sofa, four gray floor chairs, triangular black tables, flower beds, the wooden cat pod, climbing trees, cream loveseat and split entrance curtain. The two central chairs marked for removal in the user's annotation are absent, along with their floor shadows and navigation obstacles. The connected window alcove includes broad drawer cabinets with a green perch mat, a step, two high-backed recliners and footstools. Ceiling tiles, black track lights and warm perimeter strips complete the shell.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import layout from '../assets/lounge/layout.json';
+import { WindowLight } from './window-light';
 
 const smooth = (a: number, b: number, x: number) => {
   const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
@@ -17,19 +18,38 @@ export function sampleLocalDaylight(date: Date) {
 
 // A small CPU-backed reflection map survives WebGL restoration. Warm ceiling
 // strips remain visible in glass and metal even when the exterior is dark.
+let reflections: THREE.DataTexture | undefined;
 function indoorReflections() {
-  const w = 128, h = 64, data = new Uint8Array(w * h * 4);
+  if (reflections) return reflections;
+  const w = 256, h = 128, data = new Uint16Array(w * h * 4);
+  const color = new THREE.Color(), half = THREE.DataUtils.toHalfFloat;
+  const floor = new THREE.Color('#47352a'), walls = new THREE.Color('#756759');
+  const ceiling = new THREE.Color('#9e9284');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const ceiling = y > h * .52;
-    const strip = y > h * .77 && y < h * .83 && (x % 32) > 3 && (x % 32) < 27;
-    const c = strip ? [255, 232, 192] : ceiling ? [130, 121, 106] : [71, 65, 55];
-    const i = (y * w + x) * 4; data.set([...c, 255], i);
+    const longitude = ((x + .5) / w - .5) * 2 * Math.PI;
+    const latitude = ((y + .5) / h - .5) * Math.PI;
+    const east = Math.cos(longitude), south = Math.sin(longitude);
+    const slope = Math.tan(latitude);
+    color.copy(floor).lerp(walls, smooth(-.5, .02, slope)).lerp(ceiling, smooth(.25, 1, slope));
+    // Project the rectangular cove strips onto the hemisphere. Keep the
+    // specular highlights above diffuse white through PMREM filtering.
+    const edge = Math.max(Math.abs(east), Math.abs(south));
+    if (Math.abs(slope - edge * .7) < .025) color.setRGB(7, 5.2, 3.5);
+    if (east > .76) {
+      const z = south / east, height = slope / east;
+      if (Math.abs(z) < .72 && height > -.08 && height < .54
+          && Math.abs(height - .23) > .014 && Math.abs(z - .36 * Math.round(z / .36)) > .014) {
+        color.setRGB(1.48, 1.94, 2.4).multiplyScalar(.65 + height);
+      }
+    }
+    const i = (y * w + x) * 4;
+    data[i] = half(color.r); data[i + 1] = half(color.g); data[i + 2] = half(color.b); data[i + 3] = half(1);
   }
-  const texture = new THREE.DataTexture(data, w, h);
+  const texture = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   texture.name = 'Indoor ceiling light reflections';
   texture.mapping = THREE.EquirectangularReflectionMapping;
-  texture.colorSpace = THREE.SRGBColorSpace; texture.needsUpdate = true;
-  return texture;
+  texture.colorSpace = THREE.LinearSRGBColorSpace; texture.needsUpdate = true;
+  return reflections = texture;
 }
 
 export class RoomLighting {
@@ -47,24 +67,28 @@ export class RoomLighting {
   private sunset = new THREE.Color('#efa875');
   private pawdicureKey!: THREE.SpotLight;
   private pawdicure = false;
+  private windowLight: WindowLight;
+  private readonly bounce = new THREE.HemisphereLight('#fff3e6', '#ccac95', .82);
+  private readonly skylight = new THREE.Color('#d4e7ff');
 
   constructor(private scene: THREE.Scene, private room: THREE.Group) {
-    scene.environment = indoorReflections(); scene.environmentIntensity = .22;
-    scene.fog = new THREE.Fog('#d8e7ed', 32, 75);
-    const bounce = new THREE.HemisphereLight('#fff0d8', '#746453', .9);
+    scene.environment = indoorReflections(); scene.environmentIntensity = .32;
+    scene.fog = new THREE.Fog('#d8e7ed', 11, 49);
+    this.windowLight = new WindowLight(scene);
+    const bounce = this.bounce;
     bounce.name = 'Indoor | warm bounced ceiling light';
     this.indoorLights.push(bounce); scene.add(bounce);
     // Real local lights at the existing central track fixtures. All stay on.
     for (const z of [-5.7, -.5, 5.8]) {
-      const light = new THREE.SpotLight('#ffe4bb', 62, 11, 1.15, .65, 2);
+      const light = new THREE.SpotLight('#ffe4c6', 24, 11, 1.04, .76, 2);
       light.name = `Indoor | track light ${z}`;
       light.position.set(0, 4.57, z - .18); light.target.position.set(0, 0, z - .7);
       if (z === 5.8) this.pawdicureKey = light;
       scene.add(light, light.target); this.indoorLights.push(light);
     }
-    const wing = new THREE.PointLight('#fff0d6', 42, 8, 2);
+    const wing = new THREE.PointLight('#ffebce', 24, 8, 2);
     for (const z of [-5.7, -.5, 5.8]) {
-      const light = new THREE.SpotLight('#ffe4bb', 48, 10, 1.15, .65, 2);
+      const light = new THREE.SpotLight('#ffe3c5', 29, 10, 1.12, .76, 2);
       light.name = `Indoor | extension track light ${z}`;
       light.position.set(-5.8, 4.57, z - .18); light.target.position.set(-5.8, 0, z - .7);
       if (z === 5.8) {
@@ -112,9 +136,9 @@ export class RoomLighting {
     if (active === this.pawdicure) return;
     this.pawdicure = active;
     this.pawdicureKey.target.position.set(0, active ? 2.5 : 0, active ? .55 : 5.1);
-    this.pawdicureKey.intensity = active ? 92 : 62;
-    this.pawdicureKey.angle = active ? .7 : 1.15;
-    this.pawdicureKey.penumbra = active ? .5 : .65;
+    this.pawdicureKey.intensity = active ? 92 : 24;
+    this.pawdicureKey.angle = active ? .7 : 1.04;
+    this.pawdicureKey.penumbra = active ? .5 : .76;
   }
 
   private bindMaterials() {
@@ -127,7 +151,10 @@ export class RoomLighting {
         if (clones.has(original)) return clones.get(original)!;
         const material = original.clone(); clones.set(original, material);
         if (original.name === 'Warm cove LED diffusers') material.emissiveIntensity = 2.6;
-        else this.exterior.push({ material, base: original.color.clone(), lit: /^Exterior \| lit windows(?:\.\d+)?$/.test(original.name) });
+        else {
+          const lit = /^Exterior \| lit windows(?:\.\d+)?$/.test(original.name);
+          this.exterior.push({ material, base: original.color.clone(), lit });
+        }
         return material;
       };
       object.material = Array.isArray(object.material) ? object.material.map(bind) : bind(object.material);
@@ -144,19 +171,22 @@ export class RoomLighting {
     if (justLoaded) this.bindMaterials();
     this.state = sampleLocalDaylight(new Date(now));
     const { localHour, daylight, twilight, night } = this.state;
+    this.windowLight.update(daylight, twilight);
+    this.bounce.color.set('#b9c1e2').lerp(this.skylight, daylight);
+    this.scene.environmentIntensity = .18 + .14 * daylight;
     const u = this.sky.material.uniforms;
     u.top.value.copy(this.nightTop).lerp(this.dayTop, daylight);
     u.horizon.value.copy(this.nightHorizon).lerp(this.dayHorizon, daylight).lerp(this.sunset, twilight * .6);
     u.daylight.value = daylight; u.night.value = night;
     const angle = (localHour - 6) / 12 * Math.PI;
     u.sunDirection.value.set(.8, Math.max(.03, Math.sin(angle)), Math.cos(angle) * .65).normalize();
-    this.daylight.position.set(18, 6 + 12 * Math.max(0, Math.sin(angle)), 2.5 + Math.cos(angle) * 12);
-    this.daylight.intensity = daylight * 1.35;
-    this.daylight.color.set('#edf5ff').lerp(this.sunset, twilight * .6);
+    this.daylight.position.set(18, 3 + 4 * Math.max(0, Math.sin(angle)), 2.5 + Math.cos(angle) * 12);
+    this.daylight.intensity = daylight * 1.15;
+    this.daylight.color.set('#bfdbff').lerp(this.sunset, twilight * .6);
     (this.scene.fog as THREE.Fog).color.copy(u.horizon.value);
     for (const { material, base, lit } of this.exterior) {
       material.color.copy(base).multiplyScalar(.18 + daylight * .82);
-      if (lit) { material.emissive.set('#ffdca3'); material.emissiveIntensity = night * 1.6; }
+      if (lit) { material.emissive.set('#ffe2ba'); material.emissiveIntensity = night * 2.4; }
     }
   }
 }

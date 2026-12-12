@@ -12,6 +12,7 @@ import { WHEEL } from './cat-wheel';
 import { applyRoomLayoutVisuals, roomFurniture, roomObjectVisible } from './room-layout-view';
 import { FURNITURE_DEFINITIONS, type RoomLayout } from './room-layout';
 import { RoomLighting } from './room-lighting';
+import { GroundShadows } from './ground-shadows';
 import { animateCat } from './cat-animation';
 import { gameLayout, type Rect } from './layout';
 import { PawdicureModel } from './pawdicure-model';
@@ -131,6 +132,7 @@ export class World {
   camera = new THREE.PerspectiveCamera(58, 1, 0.1, 90);
   readonly lighting: RoomLighting;
   private readonly room: THREE.Group;
+  private readonly groundShadows = new GroundShadows();
   viewZoom = MAIN_VIEW.zoom;
   private viewYaw = MAIN_VIEW.yaw;
   private viewPitch = MAIN_VIEW.pitch;
@@ -192,6 +194,7 @@ export class World {
     const room = this.room = createRoom(); this.scene.add(room);
     this.christmasTree = room.getObjectByProperty('uuid', room.userData.christmasTree);
     this.lighting = new RoomLighting(this.scene, room);
+    this.scene.add(this.groundShadows.mesh);
     this.scene.add(this.previews);
     this.freeWand.name = 'free-play-wand';
     rod(this.freeWand, '#8b6650', new THREE.Vector3(0.14, 0.5, 0), new THREE.Vector3(0.75, 1.05, 0), 0.018);
@@ -588,6 +591,13 @@ export class World {
       if (done.age >= duration) { done.mesh.removeFromParent(); disposeMess(done.mesh); this.completedMesses.delete(id); }
     }
     this.updatePreview(game, time);
+    this.groundShadows.begin(roomFurniture(this.room));
+    if (isPreview) {
+      for (const model of this.previewCats) this.groundShadows.cat(model);
+    } else {
+      for (const { model } of this.residents.values()) this.groundShadows.cat(model);
+    }
+    this.groundShadows.finish(this.freeBowls);
     this.updateAttack(game, effectsDt);
   }
 

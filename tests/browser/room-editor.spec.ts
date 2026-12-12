@@ -321,7 +321,10 @@ test('real furniture drag, rotation and save-to-another-slot survive reload', as
   await tap(page, 'room:open'); await capture(page, `saved-slot-${info.project.name}`);
   await tap(page, 'room:cancel');
   await tap(page, 'pause'); await tap(page, 'home'); await tap(page, 'confirm-home'); await tap(page, 'start');
-  expect(await page.evaluate(() => window.__CATSLAVE_TEST__.game.roomLayout.layout.placed['table-1'])).toEqual(defaultRoomLayout().placed['table-1']);
+  // Campaign play restores the shipped preset, which places the table away
+  // from the Blender pivot used to construct the editor fixtures.
+  const preset = JSON.parse(readFileSync('assets/lounge/default-layout.json', 'utf8')) as RoomLayout;
+  expect(await page.evaluate(() => window.__CATSLAVE_TEST__.game.roomLayout.layout.placed['table-1'])).toEqual(preset.placed['table-1']);
 });
 
 test('updated-room reconciliation omits invalid furniture, alerts once and supports recovery', async ({ page }, info) => {

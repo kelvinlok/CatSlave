@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { SkinBounds } from '../src/skin-bounds';
+import { SkinBounds, setSkinSurfaceShader } from '../src/skin-bounds';
 
 function fixture() {
   const geometry = new THREE.BufferGeometry();
@@ -67,4 +67,16 @@ it('keeps unsupported vertex deformation and negative weights uncullable', () =>
   (other.mesh.material as THREE.MeshStandardMaterial).displacementMap=null;
   other.mesh.geometry.morphAttributes.position=[other.mesh.geometry.getAttribute('position')];
   bounds.update(); expect(other.mesh.frustumCulled).toBe(false);
+});
+
+it('keeps surface shading cullable until the hook changes or displacement is enabled', () => {
+  const { mesh } = fixture(), material = mesh.material as THREE.MeshStandardMaterial;
+  const bounds = new SkinBounds(mesh);
+  setSkinSurfaceShader(material, 'test-surface', shader => { shader.fragmentShader += '\n'; });
+  bounds.update(); expect(mesh.frustumCulled).toBe(true);
+  material.displacementMap = new THREE.Texture();
+  bounds.update(); expect(mesh.frustumCulled).toBe(false);
+  material.displacementMap = null;
+  material.onBeforeCompile = () => {};
+  bounds.update(); expect(mesh.frustumCulled).toBe(false);
 });

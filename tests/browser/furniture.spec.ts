@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { FURNITURE } from '../../src/furniture';
 import { writeFile } from 'node:fs/promises';
 
 test('sunroom seats face the window with clear glass behind them and an open side passage', async ({ page }) => {
@@ -61,8 +60,10 @@ test('shifted pod keeps its cavity and glass lid, with a clear aisle beside the 
 test('Blender lounge supports each authored furniture landing', async ({ page }) => {
   await page.goto('/'); await page.waitForFunction(() => !!window.__CATSLAVE_TEST__);
   await page.waitForFunction(() => window.__CATSLAVE_TEST__.world.scene.getObjectByName('video-lounge')?.userData.loaded === true);
-  const landings = FURNITURE.map(spot => ({ id: spot.id, ...spot.route.at(-1)! }));
-  const contacts = await page.evaluate(async landings => {
+  // Measure at the same placed and rotated furniture positions that cats use.
+  const contacts = await page.evaluate(async () => {
+    const landings = window.__CATSLAVE_TEST__.game.roomLayout.spots
+      .map(spot => ({ id: spot.id, ...spot.route.at(-1)! }));
     const path = '/node_modules/three/build/three.module.js';
     const THREE = await import(/* @vite-ignore */ path);
     const room = window.__CATSLAVE_TEST__.world.scene.getObjectByName('video-lounge')!;
@@ -72,7 +73,7 @@ test('Blender lounge supports each authored furniture landing', async ({ page })
       const hit = ray.intersectObject(room, true)[0];
       return { id: point.id, expected: point.height, actual: hit?.point.y };
     });
-  }, landings);
+  });
   for (const contact of contacts) {
     expect(contact.actual, `${contact.id} has a solid surface beneath its paws`).toBeDefined();
     expect(Math.abs(contact.actual! - contact.expected), contact.id).toBeLessThan(0.12);

@@ -75,7 +75,10 @@ export function attachNativeBlenderRig(root: THREE.Group, source: THREE.Group, k
   visual.traverse(object => {
     if (!object.name.startsWith('DEF_')) object.name = `${kind}_${object.name}`;
     if (object instanceof THREE.Mesh) {
-      object.castShadow = true; object.receiveShadow = true;
+      // The solid coat already outlines the silhouette. Avoid rendering the
+      // dense hair, whiskers and facial markings again into the depth map.
+      object.castShadow = /dense coat/.test(object.material.name);
+      object.receiveShadow = true;
       // Remain uncullable until the pose-aware bounds have been initialized.
       object.frustumCulled = false;
     }

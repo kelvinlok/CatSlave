@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { readModelResponse } from './model-download';
 import { prepareAssetShaders } from './asset-shader-preparation';
 import { FURNITURE_DEFINITIONS } from './room-layout';
+import { dressEvergreen } from './tree-foliage';
 
 const lights = new WeakMap<THREE.Object3D, THREE.MeshStandardMaterial[]>();
 
@@ -27,6 +28,7 @@ export function createChristmasTree() {
       const buffer = await readModelResponse(response);
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
       const asset = (await new GLTFLoader().parseAsync(buffer, `${import.meta.env.BASE_URL}models/`)).scene;
+      dressEvergreen(asset);
       const bulbs = new Set<THREE.MeshStandardMaterial>();
       asset.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;

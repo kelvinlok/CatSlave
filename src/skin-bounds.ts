@@ -4,11 +4,20 @@ interface InfluenceBounds { boxes: { bone: number; box: THREE.Box3 }[]; minWeigh
 const cache = new WeakMap<THREE.BufferGeometry, Map<string, InfluenceBounds | null>>();
 const point = new THREE.Vector3(), transform = new THREE.Matrix4();
 const axes = ['x', 'y', 'z'] as const;
+const surfaceShaders = new WeakSet<THREE.Material['onBeforeCompile']>();
+
+/** Opt in only for shading patches which leave skinned positions unchanged.
+ * A later replacement of the hook must invalidate this guarantee. */
+export function setSkinSurfaceShader(material: THREE.Material, key: string, patch: THREE.Material['onBeforeCompile']) {
+  material.onBeforeCompile = patch;
+  material.customProgramCacheKey = () => key;
+  surfaceShaders.add(patch);
+}
 
 function supportedMaterial(material: THREE.Material | THREE.Material[]): boolean {
   if (Array.isArray(material)) return material.every(supportedMaterial);
   return (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial)
-    && material.onBeforeCompile === THREE.Material.prototype.onBeforeCompile
+    && (material.onBeforeCompile === THREE.Material.prototype.onBeforeCompile || surfaceShaders.has(material.onBeforeCompile))
     && !('displacementMap' in material && material.displacementMap);
 }
 

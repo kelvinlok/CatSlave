@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import path from 'node:path';
+import { roomModels } from './room-models';
 
 async function ready(page: Page) {
   await page.goto('/');
@@ -15,7 +16,9 @@ async function tap(page: Page, id: string) {
 async function holdModels(page: Page) {
   const requests: string[] = [], pending = new Map<string, Route>();
   await page.route('**/models/*.glb', route => {
-    const kind = path.basename(new URL(route.request().url()).pathname, '.glb');
+    const pathname = new URL(route.request().url()).pathname;
+    if (roomModels.has(pathname)) return route.continue();
+    const kind = path.basename(pathname, '.glb');
     requests.push(kind); pending.set(kind, route);
   });
   return {

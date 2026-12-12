@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type * as THREE from 'three';
+import { roomModels } from './room-models';
 
 const cats = [
   ['choco', 'Choco'], ['latte', 'Latte'], ['didi', '的的'], ['xiaosai', '小塞'],
@@ -15,7 +16,7 @@ async function openTitle(page: Page, unlocked = ['Choco']) {
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
     if (/\/portraits\/.*\.webp$/.test(path)) portraits.push(path);
-    if (/\/models\/.*\.glb$/.test(path)) models.push(path);
+    if (/\/models\/.*\.glb$/.test(path) && !roomModels.has(path)) models.push(path);
   });
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(names => {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { readModelResponse } from './model-download';
 import { prepareAssetShaders } from './asset-shader-preparation';
 import { attachNativeBlenderRig, hasNativeBlenderRig, validateNativeBlenderRig } from './blender-cat-rig';
+import { finishCatMaterials, restoreCatFibres } from './cat-appearance';
 
 const slots = ['body', 'head', ...Array.from({ length: 4 }, (_, i) => [`leg${i}`, `lowerLeg${i}`, `paw${i}`]).flat(),
   'ear0', 'ear1', 'eye0', 'eye1', 'closedEye0', 'closedEye1'];
@@ -21,22 +22,13 @@ export function registerBlenderCatAsset(kind: BlenderCat, scene: THREE.Group) {
 }
 
 function configureBlenderCatAsset(kind: BlenderCat, scene: THREE.Group) {
-  if (hasNativeBlenderRig(scene)) validateNativeBlenderRig(scene);
-  else for (const name of slots) {
+  if (hasNativeBlenderRig(scene)) {
+    validateNativeBlenderRig(scene);
+    finishCatMaterials(scene);
+  } else for (const name of slots) {
     if (!scene.getObjectByName(name)) throw new Error(`${label(kind)} asset is missing animation part ${name}`);
   }
   scene.updateMatrixWorld(true);
-  if (kind === 'momo') scene.traverse(object => {
-    if (!(object instanceof THREE.Mesh)) return;
-    const materials = Array.isArray(object.material) ? object.material : [object.material];
-    for (const material of materials) {
-      if (!material.name.includes('tapered guard hairs')) continue;
-      // Fine blended tips sit over an opaque skinned coat. One two-sided pass
-      // avoids doubling fur draw calls; depth testing still hides rear fibres.
-      material.depthWrite = false;
-      material.forceSinglePass = true;
-    }
-  });
 }
 
 /** Load on demand without blocking play. Share successes/failures for this session. */
@@ -90,6 +82,7 @@ export function isBlenderCat(kind: string | undefined): kind is BlenderCat {
 
 /** Shared cached materials also serve residents, previews, attacks and the cat dex. */
 export function restoreBlenderCatTextures() {
+  restoreCatFibres();
   const textures = new Set<THREE.Texture>();
   for (const source of sources.values()) source.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;

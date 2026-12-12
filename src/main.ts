@@ -44,6 +44,8 @@ try {
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
 renderer.setClearColor('#f6f1e7');
@@ -1017,6 +1019,6 @@ if (import.meta.env.MODE === 'test') {
   Object.defineProperty(window, '__THREE_GAME_DIAGNOSTICS__', { get: () => ({
     phase: game.phase, catCount: game.cats.length, renderer: { calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures },
-    fps, dpr: renderer.getPixelRatio(), shadows: false, postPasses: 0,
+    fps, dpr: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled, postPasses: 0,
   }) });
 }

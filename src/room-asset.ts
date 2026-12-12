@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { readModelResponse } from './model-download';
 import { prepareAssetShaders } from './asset-shader-preparation';
+import { applyLoungeAO, loadLoungeAO } from './lounge-ao';
+import { prepareLoungeSurfaces } from './lounge-surfaces';
+import { finishOakFloor, loadOakFinish } from './oak-floor';
+import { finishCityWindows, finishFacade } from './city-windows';
 import layout from '../assets/lounge/layout.json';
 import { ROOM_ENTRANCE } from './room-boundaries';
 import { createChristmasRoom } from './christmas-room';
@@ -18,6 +22,8 @@ function loadRoom() {
       const url = `${import.meta.env.BASE_URL}models/lounge.glb${import.meta.env.PROD ? '.gz' : ''}`;
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error(`Room asset HTTP ${response.status}`);
+      const occlusion = loadLoungeAO(controller.signal);
+      const oak = loadOakFinish();
       const buffer = await readModelResponse(response);
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
       const loader = new GLTFLoader();
@@ -27,6 +33,33 @@ function loadRoom() {
         return { name: 'CATSLAVE_RESTORABLE_ROOM_TEXTURES' };
       });
       const asset = (await loader.parseAsync(buffer, `${import.meta.env.BASE_URL}models/`)).scene;
+      // Optional shading must not stall the lounge on a slow connection.
+      // Give the small vertex bake a short grace period after GLB decoding.
+      const grace = setTimeout(() => controller.abort(), 900);
+      const baked = await occlusion;
+      clearTimeout(grace);
+      applyLoungeAO(asset, baked);
+      asset.updateMatrixWorld(true);
+      // Both images normally arrive during the GLB transfer. The material
+      // stays shared with any room clones created before a late image.
+      void oak.then(finish => finishOakFloor(asset, finish));
+      prepareLoungeSurfaces(asset);
+      asset.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        if (object.userData.contactShadow) { object.visible = false; return; }
+        const surface = object.material;
+        if (!(surface instanceof THREE.MeshStandardMaterial) || surface.transparent) return;
+        if (surface.name.startsWith('Exterior |')) {
+          if (surface.name.includes(' windows')) finishCityWindows(object, surface);
+          if (surface.name.startsWith('Exterior | facade ')) finishFacade(object, surface);
+          return;
+        }
+        if (surface instanceof THREE.MeshPhysicalMaterial && surface.transmission > 0) return;
+        object.receiveShadow = true;
+        // The window aperture is already projected by the key light. Keep
+        // architecture and the subfloor out of the furniture shadow pass.
+        object.castShadow = !object.userData.editorHide && !/^(Oak plank|Warm ivory|Warm cove|Window \||Sunroom \||Entry \|)/.test(surface.name);
+      });
       await prepareAssetShaders(asset, 'room');
       source = asset;
       return source;
